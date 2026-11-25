@@ -898,18 +898,20 @@ textarea{width:100%;font-size:17px;padding:12px 14px;border-radius:10px;border:2
     });
   });
 
-  // Reiter „Große Bochka befüllen“ nur für Herasimov (Wunsch Viktoria 18.11.2026)
-  var FASS_LOGINS = ['herasimov@in-terra.de'];
+  // Reiter „Große Bochka befüllen“ nur für berechtigte Nutzer (Wunsch Viktoria 18.11.2026).
+  // Berechtigung liegt serverseitig in public.fass_users / is_fass_user() statt einer E-Mail im Frontend-Code.
   var fassErlaubt = false;
   function fillMitarbeiterFromSession(session){
     var email = (session && session.user && session.user.email) || '';
     mitarbeiterEl.value = email;
-    fassErlaubt = FASS_LOGINS.indexOf(email.trim().toLowerCase()) !== -1;
-    document.getElementById('fass-tab').hidden = !fassErlaubt;
-    if(!fassErlaubt && currentMode === 'fass') setMode('tanken');
-    updateFassStand();
+    supabase.rpc('is_fass_user').then(function(res){
+      fassErlaubt = !res.error && !!res.data;
+      document.getElementById('fass-tab').hidden = !fassErlaubt;
+      if(!fassErlaubt && currentMode === 'fass') setMode('tanken');
+      updateFassStand();
+    });
   }
-  // Anzeige oben: aktueller Stand der Bochka (nur für Herasimov), wird nach jedem Speichern neu geladen
+  // Anzeige oben: aktueller Stand der Bochka (nur für berechtigte Nutzer, siehe is_fass_user), wird nach jedem Speichern neu geladen
   function updateFassStand(){
     var box = document.getElementById('fass-stand');
     if(!fassErlaubt){ box.hidden = true; return; }
