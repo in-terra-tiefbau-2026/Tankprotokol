@@ -1044,6 +1044,7 @@ textarea{width:100%;font-size:17px;padding:12px 14px;border-radius:10px;border:2
   });
 
   // ---------- Daten laden ----------
+  var signedPhotoUrls = {}; // lieferschein_path -> temporäre signierte URL (Bucket ist privat)
   function loadEntries(){
     supabase.from('entries').select('*').order('created_at', { ascending: false }).limit(500)
       .then(function(res){
@@ -1053,8 +1054,22 @@ textarea{width:100%;font-size:17px;padding:12px 14px;border-radius:10px;border:2
           return;
         }
         entriesCache = res.data || [];
-        render();
-        updateFassStand();
+        var paths = entriesCache.map(function(e){ return e.lieferschein_path; }).filter(Boolean);
+        if(paths.length === 0){
+          signedPhotoUrls = {};
+          render();
+          updateFassStand();
+          return;
+        }
+        supabase.storage.from(BUCKET).createSignedUrls(paths, 3600).then(function(sres){
+          var map = {};
+          (sres.data || []).forEach(function(item){
+            if(item && !item.error && item.signedUrl) map[item.path] = item.signedUrl;
+          });
+          signedPhotoUrls = map;
+          render();
+          updateFassStand();
+        });
       });
   }
 
@@ -1236,7 +1251,7 @@ textarea{width:100%;font-size:17px;padding:12px 14px;border-radius:10px;border:2
     exportBtn.hidden = false; exportCsvBtn.hidden = false; exportPdfBtn.hidden = false;
     listEl.innerHTML = entries.map(function(en){
       var photoUrl = en.lieferschein_path
-        ? supabase.storage.from(BUCKET).getPublicUrl(en.lieferschein_path).data.publicUrl
+        ? (signedPhotoUrls[en.lieferschein_path] || '')
         : '';
       var standStr = standText(en);
       return '<div class="entry">' +
